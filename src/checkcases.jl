@@ -1,5 +1,5 @@
 # NASA NESC atmospheric check cases (NASA/TM-2015-218675) and a harness to compare against them.
-# Case definitions: https://nescacademy.nasa.gov/flightsim/2015/atmospheric/acc01 ... acc10
+# Case definitions: https://nescacademy.nasa.gov/flightsim/2015/atmospheric/acc01 ... acc16
 # Reference signals keep NASA's column names and units (ft, deg, ft/s, deg/s).
 export CheckCase, Reference, Cannonball, Brick,
        atmos_case, atmos_cases, reference_sims, load_reference, load_references, run_case,
@@ -90,18 +90,62 @@ const ATMOS_FOLDERS = ("Atmos_01_DroppedSphere", "Atmos_02_TumblingBrickNoDampin
     "Atmos_07_DroppedSphereSteadyWind", "Atmos_08_DroppedSphere2DWindShear",
     "Atmos_09_EastwardCannonball", "Atmos_10_NorthwardCannonball")
 
+# F-16 cases: folder, duration from the case page (s). Sim 5 files of 13.x run longer.
+const F16_CASE_DATA = (
+    (11, "Atmos_11_TrimCheckSubsonicF16", 180.0),
+    (12, "Atmos_12_TrimCheckSupersonicF16", 180.0),
+    (13.1, "Atmos_13p1_SubsonicAltitudeChangeF16", 20.0),
+    (13.2, "Atmos_13p2_SubsonicAirspeedChangeF16", 20.0),
+    (13.3, "Atmos_13p3_SubsonicHeadingChangeF16", 30.0),
+    (13.4, "Atmos_13p4_SubsonicLateralSideStepF16", 60.0),
+    (15, "Atmos_15_CircleNorthPole", 180.0),
+    (16, "Atmos_16_CircleEquatorDateLine", 180.0))
+const ATMOS_IDS = (1:10..., first.(F16_CASE_DATA)...)
+
+# Initial state from the case pages, trimmed wings level as NASA's README describes. Commands hold
+# the trim state except for one step:
+#   13.1 altitude +100 ft at 5 s        13.3 course +15 deg at 15 s
+#   13.2 speed -5 KEAS at 5 s           13.4 track 2000 ft to the right at 20 s
+# Two conflicts in NASA's text. 13.2: the page says -5 KEAS, the README -10; sims 4 and 5 fly -5 and
+# sim 2 flies -10 (keas_step = -10 reproduces it). 13.4: the README says "left" and then "to the right";
+# the page and the data say right.
+function _f16_case(n, folder, duration; keas_step = -5.0)
+    env = Environment(WGS84)
+    lat, lon, alt_ft, v, course =
+        n == 15 ? (89.95, -45.0, 10000.0, SVector(0.0, 563.643, 0.0), 90.0) :
+        n == 16 ? (0.0, -179.95, 10000.0, SVector(563.643, 0.0, 0.0), 0.0) :
+        n == 12 ? (36.01916667, -75.67444444, 30013.0, SVector(1414.213562, 1414.213562, 0.0), 45.0) :
+                  (36.01916667, -75.67444444, 10013.0, SVector(400.0, 400.0, 0.0), 45.0)
+    trim = f16_trim(env; lat = lat * DEG, lon = lon * DEG, alt = alt_ft * FT, v_ned = v * FT)
+    hold(u) = (t, x, fc) -> u
+    step(t, name, value) = F16Autopilot(trim; changes = [(t, name, value)])
+    controller = n == 11 || n == 12 ? hold(trim.u) :
+                 n == 13.1 ? step(5.0, :alt_ft, alt_ft + 100) :
+                 n == 13.2 ? step(5.0, :keas, trim.keas + keas_step) :
+                 n == 13.3 ? step(15.0, :course_deg, course + 15) :
+                 n == 13.4 ? step(20.0, :lateral_offset_ft, 2000.0) :
+                             F16Circumnavigator(trim; pole = n == 15)
+    CheckCase("Case $n: " * split(folder, '_'; limit = 3)[3], folder, F16(), env, trim.x0;
+              duration, controller)
+end
+
 # Case 7: 20 ft/s from due west, so the air moves east. Case 8: (0.003 h - 20) ft/s, h in ft MSL,
 # positive from the west. Wind is NED, m/s.
 @inline steady_west_wind(alt, t) = SVector(0.0, 20.0 * FT, 0.0)
 @inline shear_wind(alt, t) = SVector(0.0, (0.003 * (alt / FT) - 20.0) * FT, 0.0)
 
 """
-    atmos_case(n; rates = :local)
+    atmos_case(n; rates = :local, keas_step = -5.0)
 
-NASA atmospheric case n, 1 to 10. `rates` only matters for case 3 (see `Brick`).
+NASA atmospheric case n: 1 to 12, 13.1 to 13.4, 15 or 16. `rates` only matters for case 3 (see
+`Brick`), `keas_step` only for case 13.2.
 """
-function atmos_case(n::Integer; rates::Symbol = :local)
-    1 <= n <= 10 || throw(ArgumentError("atmospheric cases 1 to 10"))
+function atmos_case(n::Real; rates::Symbol = :local, keas_step = -5.0)
+    n in ATMOS_IDS || throw(ArgumentError("atmospheric cases are $(join(ATMOS_IDS, ", "))"))
+    if n > 10
+        return _f16_case(only(filter(c -> c[1] == n, F16_CASE_DATA))...; keas_step)
+    end
+    n = Int(n)
     folder = ATMOS_FOLDERS[n]
     drop = 30000FT
     # Initial rates on the NASA pages are relative to the local NED frame (errata to report page 56).
@@ -130,10 +174,33 @@ function atmos_case(n::Integer; rates::Symbol = :local)
     x0 = at_rest_wrt_earth(env, initial_state(env; v_ned = v, euler = SVector(0.0, 0.0, yaw)))
     CheckCase("Case $n: " * folder[10:end], folder, Cannonball(), env, x0)
 end
-atmos_cases() = [atmos_case(n) for n in 1:10]
+atmos_cases() = [atmos_case(n) for n in ATMOS_IDS]
 
-run_case(case::CheckCase; dt = case.dt) =
-    simulate(case.vehicle, case.env, case.x0; dt = dt, tf = case.duration, controller = case.controller)
+"""
+    run_case(case; dt = case.dt, continuous = false, sensor_rates = :ned)
+
+The last two options test explanations for gaps to NASA's sims. They are not the baseline.
+`continuous = true` evaluates the control law inside every RK4 stage instead of holding it for the step.
+`sensor_rates = :ecef` feeds it body rates relative to the Earth instead of the local NED frame.
+"""
+function run_case(case::CheckCase; dt = case.dt, continuous = false, sensor_rates::Symbol = :ned)
+    sensor_rates in (:ned, :ecef) || throw(ArgumentError("sensor_rates must be :ned or :ecef"))
+    control = sensor_rates === :ned ? case.controller : _ecef_rate_control(case.controller)
+    vehicle = continuous ? _ContinuousControl(case.vehicle, control) : case.vehicle
+    simulate(vehicle, case.env, case.x0; dt = dt, tf = case.duration, controller = control)
+end
+
+struct _ContinuousControl{V<:Vehicle,C} <: Vehicle
+    vehicle::V
+    control::C
+end
+massprops(v::_ContinuousControl, t) = massprops(v.vehicle, t)
+@inline loads(v::_ContinuousControl, u, fc::FlightCondition, t) =
+    loads(v.vehicle, v.control(t, nothing, fc), fc, t)     # the F-16 controllers ignore x
+
+_ecef_rate_control(control) = (t, x, fc) -> control(t, x, FlightCondition(fc.lat, fc.lon, fc.alt,
+    fc.v_ned, fc.v_air_b, fc.V, fc.alpha, fc.beta, fc.mach, fc.qbar, fc.air, fc.euler, fc.omega_i,
+    _rate_ecef(fc), fc.g))
 
 # ---- reference data ----
 
@@ -227,10 +294,15 @@ const RATE_NAMES = ("bodyAngularRateWrtEi_deg_s_Roll", "bodyAngularRateWrtEi_deg
                     "bodyAngularRateWrtEi_deg_s_Yaw")
 
 "Angle (deg) of the single rotation between two roll, pitch, yaw attitudes given in degrees."
-function rotation_angle(e1, e2)
-    q1 = euler_to_q(e1[1] * DEG, e1[2] * DEG, e1[3] * DEG)
-    q2 = euler_to_q(e2[1] * DEG, e2[2] * DEG, e2[3] * DEG)
-    4 * asin(min(1.0, min(norm(q1 - q2), norm(q1 + q2)) / 2)) / DEG
+rotation_angle(e1, e2) = quat_angle(euler_to_q((e1 .* DEG)...), euler_to_q((e2 .* DEG)...))
+quat_angle(q1, q2) = 4 * asin(min(1.0, min(norm(q1 - q2), norm(q1 + q2)) / 2)) / DEG
+matrix_angle(a, b) = 2 * asin(min(1.0, norm(a - b) / sqrt(8))) / DEG
+
+# Body attitude relative to ECEF. NED turns with position, fastest near a pole, so two nearby
+# aircraft there can share Euler angles and still point differently.
+function ecef_attitude(lat, lon, e)
+    body_to_ned = qmat(euler_to_q((e .* DEG)...))
+    ecef_to_ned(lat * DEG, lon * DEG)' * body_to_ned
 end
 
 # Max absolute difference of two signal sets on the same times. Adds vector norms:
@@ -255,6 +327,10 @@ function difference(a, b, earth::Earth)
     if has(EULER_NAMES)
         e(s, i) = ntuple(j -> s[EULER_NAMES[j]][i], 3)
         out["attitude_deg"] = maximum(rotation_angle(e(a, i), e(b, i)) for i in 1:n)
+        if haskey(out, "position_ft")
+            q(s, i) = ecef_attitude(s["latitude_deg"][i], s["longitude_deg"][i], e(s, i))
+            out["attitude_ecef_deg"] = maximum(matrix_angle(q(a, i), q(b, i)) for i in 1:n)
+        end
     end
     out
 end
@@ -263,7 +339,8 @@ end
     compare(traj, ref) -> Dict(signal => max absolute difference)
 
 Evaluated at the reference time stamps inside the run. `position_ft`, `velocity_ft_s`, `rate_deg_s`
-are vector norms and `attitude_deg` is the single rotation angle (safe near gimbal lock).
+are vector norms and `attitude_deg` is the single rotation angle (safe near gimbal lock) between the
+attitudes relative to local NED. `attitude_ecef_deg` is the same angle between attitudes relative to ECEF.
 """
 function compare(tr::Trajectory, ref::Reference)
     keep = findall(t -> t <= tr.t[end] + 1e-6, ref.t)
