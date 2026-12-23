@@ -1,0 +1,26 @@
+name = "Hifi6DOF"
+uuid = "6d0f51a0-7c1e-4b1e-9a55-2f16c0de2027"
+version = "0.1.0"
+authors = ["Wali Hasan"]
+
+[deps]
+DelimitedFiles = "8bb1440f-4735-579b-a4ab-409b98df4dab"
+EzXML = "8f5d6c58-4d21-5cfd-889c-e3ad7ee6a615"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+Sockets = "6462fe0b-24de-5631-8697-dd941f90decc"
+StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
+Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[compat]
+DelimitedFiles = "1.9.1"
+EzXML = "1.2.3"
+Printf = "1.11.0"
+Random = "1.11.0"
+Sockets = "1.11.0"
+StaticArrays = "1.9.26"
+Statistics = "1.11.5"
+Test = "1.11.0"
+julia = "1.13"
