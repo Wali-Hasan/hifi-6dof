@@ -109,7 +109,7 @@ end
 Multipliers (1 is nominal): `drag`, `thrust`, `burn_time`, `mass` (airframe), `cna`, `density`.
 Offsets (0 is nominal): `mass_offset` kg, `cm_offset` m toward the nose, `d_inclination`,
 `d_heading`, `thrust_pitch`, `thrust_yaw` (rad), `dT` K, `dp` Pa.
-Wind: `wind_speed` m/s from the direction `wind_from` (rad from north). No wind data exists.
+Wind: `wind_speed` m/s from the direction `wind_from` (rad from north). No wind was measured on launch day.
 `atmosphere = :logged` uses the logged pad temperature and pressure, `:us76` the standard day.
 """
 function prometheus(; drag = 1.0, thrust = 1.0, burn_time = 1.0, mass = 1.0, mass_offset = 0.0,
@@ -244,8 +244,8 @@ end
     sp, cp = sincos(v.thrust_pitch); sy, cy = sincos(v.thrust_yaw)
     Ft = T * SVector(cp * cy, cp * sy, -sp)
     Mt = SVector(0.0, scm * Ft[3], -scm * Ft[2])      # acts at the nozzle, x = -scm
-    Fn, Mn = surface_load(fc.v_air_b, fc.omega_n, PROM_NOSE_S - scm, air.rho, v.cna * PROM_NOSE_CNA)
-    Ff, Mf = surface_load(fc.v_air_b, fc.omega_n, PROM_FIN_S - scm, air.rho, v.cna * fin_cna(M))
+    Fn, Mn = surface_load(fc.v_air_b, fc.omega_e, PROM_NOSE_S - scm, air.rho, v.cna * PROM_NOSE_CNA)
+    Ff, Mf = surface_load(fc.v_air_b, fc.omega_e, PROM_FIN_S - scm, air.rho, v.cna * fin_cna(M))
     F = Ft + Fn + Ff + SVector(-copysign(D, fc.v_air_b[1]), 0.0, 0.0)
     (F, Mt + Mn + Mf)
 end

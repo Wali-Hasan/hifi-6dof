@@ -42,22 +42,12 @@ end
 
 @inline massprops(veh::F16, t) = veh.mp
 
-# Body rate relative to the Earth fixed frame: the NED relative rate plus the transport rate of the
-# NED frame as the aircraft moves over the ellipsoid. Needs no Earth rotation rate.
-@inline function _rate_ecef(fc::FlightCondition)
-    sl = sin(fc.lat); d = sqrt(1 - WGS84.e2 * sl^2)
-    N = WGS84.a / d; Mr = WGS84.a * (1 - WGS84.e2) / d^3
-    w_ne = SVector(fc.v_ned[2] / (N + fc.alt), -fc.v_ned[1] / (Mr + fc.alt),
-                   -fc.v_ned[2] * tan(fc.lat) / (N + fc.alt))
-    fc.omega_n + qmat(euler_to_q(fc.euler[1], fc.euler[2], fc.euler[3]))' * w_ne
-end
-
 # The aero model gets the body rate relative to the Earth fixed frame. Its damping terms come from
 # rotation relative to the air, and the air turns with the Earth, not with the aircraft's local NED
 # frame or with inertial space. The DML and README just say "body rate". NASA's sim 5 appears to do
 # the same: at a zero NED relative rate its aero roll and yaw moments are not quite zero.
 @inline function loads(veh::F16, u, fc::FlightCondition, t)
-    w = _rate_ecef(fc)
+    w = fc.omega_e
     a = _f16_aero((trueAirspeed = fc.V / FT, angleOfAttack = fc.alpha / DEG, angleOfSideslip = fc.beta / DEG,
                    bodyAngularRate_Roll = w[1], bodyAngularRate_Pitch = w[2], bodyAngularRate_Yaw = w[3],
                    elevatorDeflection = u[1], aileronDeflection = u[2], rudderDeflection = u[3]))
@@ -80,12 +70,13 @@ end
 """
     f16_sensors(fc) -> (alt_ft, keas, alpha_deg, beta_deg, roll_deg, pitch_deg, yaw_deg, p, q, r)
 
-The ten feedback signals of NASA's control laws. p, q, r are rad/s relative to the local NED frame,
-so they are zero in steady level flight.
+The ten feedback signals of NASA's control laws. p, q, r are rad/s relative to the Earth. NASA's files
+do not name the frame. Rates relative to local NED would add a transport term that grows without
+limit at the poles and that no gyro would see.
 """
 @inline f16_sensors(fc::FlightCondition) =
     (fc.alt / FT, f16_keas(fc), fc.alpha / DEG, fc.beta / DEG, fc.euler[1] / DEG, fc.euler[2] / DEG,
-     fc.euler[3] / DEG, fc.omega_n[1], fc.omega_n[2], fc.omega_n[3])
+     fc.euler[3] / DEG, fc.omega_e[1], fc.omega_e[2], fc.omega_e[3])
 
 """
     f16_flight_computer(alt_ft, keas, alpha_deg, beta_deg, roll_deg, pitch_deg, yaw_deg, p, q, r,

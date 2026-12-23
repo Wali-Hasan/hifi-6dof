@@ -74,8 +74,7 @@ function main()
     println("position $(sci(d["position_ft"])) ft, velocity $(sci(d["velocity_ft_s"])) ft/s, attitude $(sci(d["attitude_deg"])) deg")
 
     println("\nExplanations tested against sim 5 (not the baseline), position ft, velocity ft/s, attitude deg:")
-    tries = Any[(n, "control law in every RK4 stage", (; continuous = true)) for n in (13.1, 13.3, 13.4)]
-    push!(tries, (15, "control law sees rates relative to the Earth", (; sensor_rates = :ecef)))
+    tries = [(n, "control law in every RK4 stage", (; continuous = true)) for n in (13.1, 13.3, 13.4)]
     lines = Vector{String}(undef, length(tries))
     Threads.@threads :dynamic for i in eachindex(tries)
         local n, what, options = tries[i]

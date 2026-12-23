@@ -8,10 +8,10 @@ using Hifi6DOF, Printf, Random
 const N = isempty(ARGS) ? 20_000 : parse(Int, ARGS[1])
 const GPS_APOGEE = (4133.0, 4130.0)     # TeleMetrum, TeleMega, m above the pad
 
-function one_flight(rng, i)
+function one_flight(rng, i; dT = nothing)
     p = prometheus(drag = 1 + 0.05randn(rng), thrust = 1 + 0.02randn(rng), mass = 1 + 0.01randn(rng),
                    cna = 1 + 0.10randn(rng), wind_speed = abs(3randn(rng)), wind_from = 2pi * rand(rng),
-                   d_inclination = 1DEG * randn(rng), d_heading = 2DEG * randn(rng), dT = -28rand(rng))
+                   d_inclination = 1DEG * randn(rng), d_heading = 2DEG * randn(rng), dT = (draw = -28rand(rng); dT === nothing ? draw : dT))
     r = fly_rocket(p; dt = 0.02)
     (apogee = r.apogee, t_apogee = r.t_apogee, max_mach = r.max_mach)
 end
@@ -34,6 +34,11 @@ function main()
     mkpath("out"); write("out/prometheus_mc.csv", "apogee_m\n" * join(round.(a; digits = 1), "\n") * "\n")
     for g in GPS_APOGEE
         @printf("Measured %.0f m (GPS): percentile %.0f\n", g, percentile_of(a, g))
+    end
+    println("\nThat percentile depends on the air temperature, which nobody measured away from the board:")
+    for (name, dT) in (("board sensor, 33.7 C", 0.0), ("RocketPy's 27 C", -6.85), ("standard day, 5.9 C", -27.8))
+        v = [r.apogee for r in monte_carlo((g, i) -> one_flight(g, i; dT), N; seed = 2022)]
+        @printf("  %-22s mean %.0f m, measured at percentile %.0f\n", name, summarize(v).mean, percentile_of(v, GPS_APOGEE[1]))
     end
 end
 main()

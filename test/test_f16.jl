@@ -76,7 +76,9 @@ ctl_allocs(c::C, x, fc) where {C} = (c(6.0, x, fc); @allocated c(6.0, x, fc))
         fc = flight_condition(env, trim.x0, 0.0)
         ap = F16Autopilot(trim)
         u = ap(0.0, trim.x0, fc)
-        @test u ≈ trim.u atol = 1e-8
+        # Level flight turns with the round Earth at v/R, about 3e-5 rad/s. The law sees that rate, so
+        # its answer is a few 1e-4 deg from trim, not exactly on it.
+        @test u ≈ trim.u atol = 1e-3
         flat = f16_flight_computer(f16_sensors(fc)..., ap.keas, ap.alt_ft, ap.course_deg, 0.0,
                                    ap.throttle_trim, ap.stick_trim)
         @test SVector(flat) == u

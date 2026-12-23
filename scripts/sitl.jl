@@ -24,11 +24,11 @@ end
 
 function realtime(case, truth, rate, duration)
     println("\n## Real time\n")
-    println("Times in ms as median / p99 / max. Jitter is how late each frame edge was released.")
+    println("Times in ms as median / p99 / max. Sim work does not include the flight computer. Jitter is how late each frame edge was released.")
     println("Garbage is collected once before the clock starts.\n")
-    head("Hz", "s", "frames", "missed", "late", "unanswered", "overruns", "compute", "jitter",
+    head("Hz", "s", "frames", "missed", "late", "unanswered", "overruns", "sim work per frame", "jitter",
          "GC pauses", "GC ms", "wall s", "max altitude difference from in process ft")
-    for (hz, secs) in ((rate, duration), (500.0, 5.0), (1000.0, 5.0))
+    for (hz, secs) in ((rate, duration), (500.0, duration), (1000.0, duration))
         tr, st = with_flight_computer(link -> run_sitl(case; link, mode = :realtime, rate = hz, duration = secs))
         ref = hz == 100 ? truth : run_sitl(case; rate = hz, duration = secs)[1]
         n = length(tr.t)
@@ -41,12 +41,14 @@ end
 function latency(case)
     println("\n## Sensor latency at 100 Hz (60 s runs, delay simulated in process)\n")
     println("Limits (fixed before the sweep): alpha and beta inside the aero tables, altitude in 9,913")
-    println("to 10,213 ft, and over the last 10 s within 2 ft of 10,113 with pitch rate under 0.5 deg/s.\n")
+    println("to 10,213 ft, and over the last 10 s within 2 ft of 10,113 with pitch rate under 0.5 deg/s.")
+    println("Clean (added after review) also asks for under 1 deg of elevator swing in the last 10 s.\n")
     rows = f16_latency_sweep(0:30; case)
-    head("frames", "ms", "within limits", "peak ft", "lowest ft", "last 10 s error ft",
+    head("frames", "ms", "within limits", "clean", "last 10 s elevator swing deg", "peak ft", "lowest ft", "last 10 s error ft",
          "last 10 s pitch rate deg/s", "max alpha deg", "failed")
     for r in rows[1:13]
-        row(r.latency, 10r.latency, r.ok ? "yes" : "no", @sprintf("%.1f", r.peak_ft), @sprintf("%.1f", r.min_ft),
+        row(r.latency, 10r.latency, r.ok ? "yes" : "no", r.clean ? "yes" : "no", @sprintf("%.2f", r.tail_elevator_swing_deg),
+            @sprintf("%.1f", r.peak_ft), @sprintf("%.1f", r.min_ft),
             @sprintf("%.3g", r.tail_error_ft), @sprintf("%.3g", r.tail_q_deg_s),
             @sprintf("%.1f", r.max_alpha_deg), r.reason)
     end

@@ -134,8 +134,9 @@ function _dml_function(fn, bps, tables)
         iv = _kids(fn, "independentVarPts")
         length(iv) == 1 || error("function $(_attr(fn, "name", "?")): only 1D point lists are supported")
         dp = _kid(fn, "dependentVarPts")
-        return (dep = dp["varID"], ivs = [(iv[1]["varID"], iv[1])],
-                bps = [_nums(nodecontent(iv[1]))], data = _nums(nodecontent(dp)))
+        points = _nums(nodecontent(iv[1])); data = _nums(nodecontent(dp))
+        length(points) == length(data) || error("function $(_attr(fn, "name", "?")): point lists differ in length")
+        return (dep = dp["varID"], ivs = [(iv[1]["varID"], iv[1])], bps = [points], data = data)
     end
     ivs = [(r["varID"], r) for r in _kids(fn, "independentVarRef")]
     defn = _kid(fn, "functionDefn")

@@ -49,6 +49,20 @@ allocs(f::F, x) where {F} = (f(x); @allocated f(x))
     @test @inferred(model(shots[1][2])) isa NamedTuple
 end
 
+@testset "point lists of different length are refused" begin
+    mktempdir() do dir
+        file = joinpath(dir, "bad.dml")
+        write(file, """<DAVEfunc xmlns="http://daveml.org/2010/DAVEML">
+          <variableDef name="x" varID="x" units="nd"><isInput/></variableDef>
+          <variableDef name="y" varID="y" units="nd"><isOutput/></variableDef>
+          <function name="f"><independentVarPts varID="x">0, 1, 3</independentVarPts>
+          <dependentVarPts varID="y">5, 6</dependentVarPts></function></DAVEfunc>""")
+        @test_throws "differ in length" daveml_expr(:bad, file)
+        write(file, replace(read(file, String), "5, 6" => "5, 6, 8"))
+        @test daveml_expr(:good, file) isa Expr
+    end
+end
+
 @testset "inertia and simple models" begin
     m = DmlModels.inertia((vrsPositionOfCM = 25.0,))
     @test m.bodyPositionOfCmWrtMrc_X ≈ 0.01 * 11.32 * 10

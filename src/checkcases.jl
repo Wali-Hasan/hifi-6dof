@@ -54,7 +54,7 @@ end
 
 massprops(v::Brick, t) = v.mp
 @inline function loads(v::Brick, u, fc::FlightCondition, t)
-    w = v.local_rates ? fc.omega_n : fc.omega_i
+    w = v.local_rates ? fc.omega_e : fc.omega_i
     V = max(fc.V, 0.5 * FT)                       # VRW minValue in brick_aero.dml
     k = fc.qbar * v.S / (2V)
     M = SVector(k * v.b^2 * v.Clp * w[1], k * v.c^2 * v.Cmq * w[2], k * v.b^2 * v.Cnr * w[3])
@@ -177,17 +177,13 @@ end
 atmos_cases() = [atmos_case(n) for n in ATMOS_IDS]
 
 """
-    run_case(case; dt = case.dt, continuous = false, sensor_rates = :ned)
+    run_case(case; dt = case.dt, continuous = false)
 
-The last two options test explanations for gaps to NASA's sims. They are not the baseline.
-`continuous = true` evaluates the control law inside every RK4 stage instead of holding it for the step.
-`sensor_rates = :ecef` feeds it body rates relative to the Earth instead of the local NED frame.
+`continuous` tests an explanation for gaps to NASA's sims. It is not the baseline. When true it evaluates the control law inside every RK4 stage instead of holding it for the step.
 """
-function run_case(case::CheckCase; dt = case.dt, continuous = false, sensor_rates::Symbol = :ned)
-    sensor_rates in (:ned, :ecef) || throw(ArgumentError("sensor_rates must be :ned or :ecef"))
-    control = sensor_rates === :ned ? case.controller : _ecef_rate_control(case.controller)
-    vehicle = continuous ? _ContinuousControl(case.vehicle, control) : case.vehicle
-    simulate(vehicle, case.env, case.x0; dt = dt, tf = case.duration, controller = control)
+function run_case(case::CheckCase; dt = case.dt, continuous = false)
+    vehicle = continuous ? _ContinuousControl(case.vehicle, case.controller) : case.vehicle
+    simulate(vehicle, case.env, case.x0; dt = dt, tf = case.duration, controller = case.controller)
 end
 
 struct _ContinuousControl{V<:Vehicle,C} <: Vehicle
@@ -197,10 +193,6 @@ end
 massprops(v::_ContinuousControl, t) = massprops(v.vehicle, t)
 @inline loads(v::_ContinuousControl, u, fc::FlightCondition, t) =
     loads(v.vehicle, v.control(t, nothing, fc), fc, t)     # the F-16 controllers ignore x
-
-_ecef_rate_control(control) = (t, x, fc) -> control(t, x, FlightCondition(fc.lat, fc.lon, fc.alt,
-    fc.v_ned, fc.v_air_b, fc.V, fc.alpha, fc.beta, fc.mach, fc.qbar, fc.air, fc.euler, fc.omega_i,
-    _rate_ecef(fc), fc.g))
 
 # ---- reference data ----
 

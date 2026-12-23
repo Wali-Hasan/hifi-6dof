@@ -44,6 +44,7 @@ struct FlightCondition
     euler::Vec3             # roll, pitch, yaw relative to NED, rad
     omega_i::Vec3           # body rate relative to ECI, body axes, rad/s
     omega_n::Vec3           # body rate relative to the local NED frame, body axes, rad/s
+    omega_e::Vec3           # body rate relative to the Earth (ECEF), body axes, rad/s
     g::Vec3                 # gravitational acceleration, NED, m/s^2
 end
 
@@ -75,9 +76,10 @@ function massprops end
     sl = sin(lat); d = sqrt(1 - e.e2 * sl^2)
     N = e.a / d; M = e.a * (1 - e.e2) / d^3
     w_ne = SVector(v_ned[2] / (N + alt), -v_ned[1] / (M + alt), -v_ned[2] * tan(lat) / (N + alt))
-    w_n = w_i - R_nb' * (R_ne * w_e + w_ne)
+    w_eb = w_i - R_nb' * (R_ne * w_e)
+    w_n = w_eb - R_nb' * w_ne
     FlightCondition(lat, lon, alt, v_ned, v_air_b, V, alpha, beta, V / air.a, 0.5 * air.rho * V^2,
-                    air, euler, w_i, w_n, R_ne * gravitation(e, r_e))
+                    air, euler, w_i, w_n, w_eb, R_ne * gravitation(e, r_e))
 end
 
 @inline function dynamics(veh::Vehicle, env::Environment, x::State, u, t)

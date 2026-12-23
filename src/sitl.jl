@@ -575,6 +575,9 @@ Limits for the altitude step, fixed before the sweep was run: alpha and beta sta
 tables (-10 to 45 deg, +-30 deg), altitude stays between 9,913 and 10,213 ft (no more than one step
 size outside the move), and over the last 10 s it is within 2 ft of the command with the pitch rate
 under 0.5 deg/s. Needs the whole trajectory.
+
+`clean` was added after review, because those limits let a steady elevator oscillation through: it also
+asks that the elevator move less than 1 deg peak to peak over the last 10 s.
 """
 function f16_step_check(tr::Trajectory; command = 10113.0)
     alt = [f.alt / FT for f in tr.fc]
@@ -586,12 +589,14 @@ function f16_step_check(tr::Trajectory; command = 10113.0)
     err = maximum(abs(alt[i] - command) for i in tail)
     q = maximum(abs(tr.fc[i].omega_n[2]) / DEG for i in tail)
     elevator = maximum(abs(u[1]) for u in tr.u)
+    lo, hi = extrema(tr.u[i][1] for i in tail)
+    swing = hi - lo
     reasons = String[]
     finite || push!(reasons, "not finite")
     (-10 <= alpha[1] && alpha[2] <= 45 && beta <= 30) || push!(reasons, "outside aero tables")
     (low >= 9913 && peak <= 10213) || push!(reasons, "altitude limit")
     (err <= 2 && q <= 0.5) || push!(reasons, "not settled")
-    (ok = isempty(reasons), peak_ft = peak, min_ft = low, tail_error_ft = err, tail_q_deg_s = q,
+    (ok = isempty(reasons), clean = isempty(reasons) && swing < 1, tail_elevator_swing_deg = swing, peak_ft = peak, min_ft = low, tail_error_ft = err, tail_q_deg_s = q,
      max_elevator_deg = elevator, max_alpha_deg = alpha[2], reason = join(reasons, ", "))
 end
 
