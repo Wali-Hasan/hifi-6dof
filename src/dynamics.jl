@@ -69,7 +69,7 @@ function massprops end
     V = norm(v_air_b)
     alpha = V > 1e-9 ? atan(v_air_b[3], v_air_b[1]) : 0.0
     beta = V > 1e-9 ? asin(clamp(v_air_b[2] / V, -1.0, 1.0)) : 0.0
-    air = atmosphere(alt)
+    air = env.atmosphere(alt, t)
     euler = SVector(atan(R_nb[3,2], R_nb[3,3]), -asin(clamp(R_nb[3,1], -1.0, 1.0)), atan(R_nb[2,1], R_nb[1,1]))
     # rate of the NED frame relative to ECI, in NED: Earth rate plus transport rate
     sl = sin(lat); d = sqrt(1 - e.e2 * sl^2)

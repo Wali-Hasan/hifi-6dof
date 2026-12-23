@@ -18,13 +18,18 @@ const ROUND_ROTATING = Earth(6371007.1809, 0.0, 7.292115e-5, 3.986004418e14, 0.0
 @inline no_wind(alt, t) = SVector(0.0, 0.0, 0.0)
 
 """
-Environment(earth, wind). `wind(alt_m, t)` returns the air velocity over the ground in NED, m/s.
+Environment(earth; wind, atmosphere). `wind(alt_m, t)` returns the air velocity over the ground in
+NED, m/s. `atmosphere(alt_m, t)` returns an AirState and defaults to the US 1976 standard day.
 """
-struct Environment{W}
+struct Environment{W,A}
     earth::Earth
     wind::W
+    atmosphere::A
 end
-Environment(earth::Earth = WGS84; wind = no_wind) = Environment(earth, wind)
+Environment(earth::Earth = WGS84; wind = no_wind, atmosphere = standard_day) =
+    Environment(earth, wind, atmosphere)
+
+@inline standard_day(alt, t) = atmosphere(alt)
 
 @inline function geodetic_to_ecef(e::Earth, lat, lon, h)
     sl, cl = sincos(lat); so, co = sincos(lon)
