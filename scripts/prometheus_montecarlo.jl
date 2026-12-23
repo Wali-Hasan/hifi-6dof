@@ -31,6 +31,7 @@ function main()
     s = summarize(a)
     @printf("\n%d flights in %.1f s on %d threads\n", N, t, Threads.nthreads())
     @printf("Apogee: mean %.0f m, std %.0f m, 5 to 95 percent %.0f to %.0f m\n", s.mean, s.std, s.p05, s.p95)
+    mkpath("out"); write("out/prometheus_mc.csv", "apogee_m\n" * join(round.(a; digits = 1), "\n") * "\n")
     for g in GPS_APOGEE
         @printf("Measured %.0f m (GPS): percentile %.0f\n", g, percentile_of(a, g))
     end
