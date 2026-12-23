@@ -11,9 +11,9 @@ struct Earth
 end
 
 const WGS84 = Earth(6378137.0, 0.00669437999014, 7.292115e-5, 3.986004418e14, 1.08262982e-3)
-# Round Earth used by NASA cases 4 and 5: 20,925,646.3255 ft, no J2.
-const ROUND_FIXED = Earth(6378137.0, 0.0, 0.0, 3.986004418e14, 0.0)
-const ROUND_ROTATING = Earth(6378137.0, 0.0, 7.292115e-5, 3.986004418e14, 0.0)
+# Round Earth of NASA cases 4 and 5: a sphere with the surface area of WGS-84, no J2.
+const ROUND_FIXED = Earth(6371007.1809, 0.0, 0.0, 3.986004418e14, 0.0)
+const ROUND_ROTATING = Earth(6371007.1809, 0.0, 7.292115e-5, 3.986004418e14, 0.0)
 
 @inline no_wind(alt, t) = SVector(0.0, 0.0, 0.0)
 
